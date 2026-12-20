@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <title>交互式课堂预演 · 课件 + 电子黑板 | AI 交互式课程助教</title>
+  <link
+    rel="stylesheet"
+    href="https://cdn.jsdelivr.net/npm/katex@0.16.21/dist/katex.min.css"
+    crossorigin="anonymous"
+  >
+  <link rel="stylesheet" href="/preview-assets/preview.css">
+  <script
+    defer
+    src="https://cdn.jsdelivr.net/npm/katex@0.16.21/dist/katex.min.js"
+    crossorigin="anonymous"
+  ></script>
+  <script defer src="/preview-assets/preview_canvas.js"></script>
+  <script defer src="/preview-assets/preview_app.js"></script>
+</head>
+<body>
+  <div class="classroom-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1 class="brand-title" id="lesson-title">正在加载课堂...</h1>
+        <span class="pill-badge" id="track-badge">双轨复盘</span>
+        <span class="pill-badge verified" id="verify-pill" hidden>SymPy 已验算</span>
+        <span class="pill-badge branch" id="branch-pill" hidden>支线答疑中</span>
+      </div>
+      <div class="topbar-right">
+        <label for="lesson-select" class="visually-hidden">选择已重建的课堂</label>
+        <select class="lesson-select" id="lesson-select"></select>
+        <button type="button" class="ctrl-btn" id="prev-btn">← 上一步</button>
+        <span class="progress-readout" id="progress-readout">0 / 0</span>
+        <button type="button" class="ctrl-btn primary" id="next-btn">下一步 →</button>
+        <button type="button" class="ctrl-btn" id="autoplay-btn" aria-pressed="false">自动授课</button>
+        <button type="button" class="ctrl-btn" id="pause-btn" aria-pressed="false">暂停讲课</button>
+        <button type="button" class="ctrl-btn" id="stop-btn">停止</button>
+        <button type="button" class="ctrl-btn voice-btn" id="voice-toggle" aria-pressed="true">
+          语音播报: 开
+        </button>
+      </div>
+    </header>
+
+    <main class="stage" id="classroom-stage" data-orientation="landscape" aria-label="课件与互动电子黑板主教学区">
+      <section class="pane ppt-pane" aria-labelledby="ppt-heading">
+        <div class="pane-header">
+          <div class="pane-title-row">
+            <h2 class="pane-heading" id="ppt-heading">原课堂课件</h2>
+            <span class="pill-badge" id="slide-page-badge">P-</span>
+          </div>
+          <div class="pane-actions">
+            <div class="segmented-group" role="group" aria-label="课件展示形式">
+              <button
+                type="button"
+                class="seg-btn"
+                id="view-mode-paged"
+                data-mode="paged"
+                aria-pressed="false"
+              >翻页模式</button>
+              <button
+                type="button"
+                class="seg-btn"
+                id="view-mode-scroll"
+                data-mode="scroll"
+                aria-pressed="false"
+              >滚动讲义</button>
+            </div>
+            <button type="button" class="ctrl-btn" id="ppt-mode-btn" aria-pressed="false">
+              查看提取文本
+            </button>
+          </div>
+        </div>
+
+        <div class="ppt-viewport" id="ppt-viewport">
+          <div class="ppt-paged-view" id="ppt-paged-view" hidden>
+            <div class="ppt-page-frame" id="ppt-paged-frame">
+              <img class="ppt-image" id="ppt-image" alt="当前同步课件页" hidden>
+              <div class="ppt-highlight-box" id="ppt-paged-highlight" hidden></div>
+            </div>
+            <div class="ppt-paged-controls" id="ppt-paged-controls">
+              <button type="button" class="ctrl-btn" id="slide-prev-btn">上一页</button>
+              <span class="progress-readout" id="slide-paged-counter">P0 / 0</span>
+              <button type="button" class="ctrl-btn" id="slide-next-btn">下一页</button>
+            </div>
+          </div>
+
+          <div class="ppt-scroll-list" id="ppt-scroll-view" hidden></div>
+          <div class="ppt-text-sheet" id="ppt-text-sheet" hidden></div>
+          <p class="board-empty" id="ppt-empty">正在读取讲义页面...</p>
+        </div>
+      </section>
+
+      <section class="pane board-pane" aria-labelledby="board-heading">
+        <div class="pane-header">
+          <div class="pane-title-row">
+            <h2 class="pane-heading" id="board-heading">互动电子黑板</h2>
+            <span class="pill-badge" id="board-meta">粉笔同步书写</span>
+          </div>
+          <div class="pane-actions">
+            <span class="pill-badge" id="board-sheet-badge">板书区 1</span>
+            <button
+              type="button"
+              class="ctrl-btn lock-btn"
+              id="lock-ai-toggle"
+              aria-pressed="true"
+            >禁止擦除 AI 板书</button>
+          </div>
+        </div>
+
+        <div class="board-surface-wrap" id="board-surface-wrap">
+          <div class="board-viewport" id="board-viewport">
+            <div class="board-world" id="board-world">
+              <div class="board-sheet-headers" id="board-sheet-headers"></div>
+              <canvas id="board-canvas" aria-label="AI 与学生共用电子黑板画布"></canvas>
+              <div class="board-formula-layer" id="board-formula-layer" aria-hidden="true"></div>
+            </div>
+          </div>
+          <p class="board-empty board-empty-overlay" id="board-empty">
+            正在载入板书与推导步骤...（你可随时直接在黑板上自由落笔或画图）
+          </p>
+        </div>
+
+        <div class="board-toolbar" role="toolbar" aria-label="学生黑板绘制工具栏">
+          <div class="tool-group" role="group" aria-label="画笔与图形工具">
+            <button type="button" class="tool-btn" id="tool-pen" data-tool="pen" aria-pressed="true">自由画笔</button>
+            <button type="button" class="tool-btn" id="tool-eraser" data-tool="eraser" aria-pressed="false">橡皮擦</button>
+            <button type="button" class="tool-btn" id="tool-line" data-tool="line" aria-pressed="false">直线</button>
+            <button type="button" class="tool-btn" id="tool-arrow" data-tool="arrow" aria-pressed="false">箭头</button>
+            <button type="button" class="tool-btn" id="tool-rect" data-tool="rect" aria-pressed="false">矩形</button>
+            <button type="button" class="tool-btn" id="tool-circle" data-tool="circle" aria-pressed="false">圆形</button>
+            <button type="button" class="tool-btn" id="tool-axes" data-tool="axes" aria-pressed="false">坐标系</button>
+          </div>
+
+          <div class="tool-group" role="group" aria-label="画笔颜色">
+            <button
+              type="button"
+              class="color-dot"
+              data-color="#f6b94c"
+              aria-label="琥珀金（学生默认）"
+              aria-pressed="true"
+              style="background:#f6b94c;"
+            ></button>
+            <button
+              type="button"
+              class="color-dot"
+              data-color="#f472b6"
+              aria-label="粉红批注色"
+              aria-pressed="false"
+              style="background:#f472b6;"
+            ></button>
+            <button
+              type="button"
+              class="color-dot"
+              data-color="#4ade80"
+              aria-label="翠绿色"
+              aria-pressed="false"
+              style="background:#4ade80;"
+            ></button>
+            <button
+              type="button"
+              class="color-dot"
+              data-color="#c084fc"
+              aria-label="浅紫色"
+              aria-pressed="false"
+              style="background:#c084fc;"
+            ></button>
+            <button
+              type="button"
+              class="color-dot"
+              data-color="#fb7185"
+              aria-label="珊瑚红"
+              aria-pressed="false"
+              style="background:#fb7185;"
+            ></button>
+            <label for="custom-color-input" class="visually-hidden">自定义画笔颜色</label>
+            <input type="color" id="custom-color-input" class="color-picker" value="#f6b94c" title="自定义颜色">
+          </div>
+
+          <div class="tool-group" role="group" aria-label="笔迹管理">
+            <button type="button" class="tool-btn" id="undo-draw-btn">撤销</button>
+            <button type="button" class="tool-btn" id="clear-draw-btn">清空</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="subtitle-bar" aria-label="电影字幕与实时打断区">
+      <div class="subtitle-inner">
+        <div class="subtitle-meta">
+          <div class="node-rail" id="node-rail" aria-label="课堂段落切换"></div>
+          <div class="subtitle-badges">
+            <button type="button" class="audio-ref-btn" id="audio-ref-badge" hidden>
+              原声区间 00:00–00:00
+            </button>
+            <div class="step-dots" id="step-dots" aria-label="当前节内部步骤"></div>
+          </div>
+        </div>
+
+        <p class="subtitle-text" id="subtitle-text" aria-live="polite">
+          正在载入课程字幕...
+        </p>
+
+        <div class="interrupt-bar" role="region" aria-label="实时打断提问栏">
+          <button type="button" class="ctrl-btn" id="subtitle-pause-btn" aria-pressed="false">
+            暂停讲课
+          </button>
+          <label for="interrupt-input" class="visually-hidden">输入打断提问内容</label>
+          <input
+            type="text"
+            id="interrupt-input"
+            class="interrupt-input"
+            placeholder="随时输入问题打断 AI 助教（会自动参考你黑板上的批注并联动板书作答）..."
+            autocomplete="off"
+          >
+          <button type="button" class="ctrl-btn" id="send-interrupt-btn">发送提问</button>
+          <button type="button" class="ctrl-btn mic-btn" id="voice-interrupt-btn" aria-pressed="false">
+            语音打断
+          </button>
+          <span class="pill-badge recording" id="voice-status-badge" hidden>正在录音...</span>
+          <button type="button" class="ctrl-btn resume-btn" id="resume-mainline-btn" hidden>
+            继续主线
+          </button>
+        </div>
+
+        <p class="status-banner" id="status-banner" aria-live="polite" hidden></p>
+      </div>
+      <audio id="tts-audio" preload="none"></audio>
+      <audio id="teacher-audio" preload="none"></audio>
+    </footer>
+  </div>
+</body>
+</html>

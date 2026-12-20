@@ -1,0 +1,683 @@
+/* 极简无装饰功能原型样式：去除一切材质、渐变、阴影与无关按钮色彩，仅保留纯平线框结构。 */
+:root {
+  color-scheme: dark;
+  --bg: #121212;
+  --bg-pane: #161616;
+  --bg-board: #141414;
+  --line: #2e2e2e;
+  --line-strong: #555555;
+  --text: #e6e6e6;
+  --text-dim: #9a9a9a;
+  --text-muted: #6e6e6e;
+  --active-bg: #e6e6e6;
+  --active-fg: #121212;
+  scrollbar-color: #444444 transparent;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html, body {
+  margin: 0;
+  block-size: 100%;
+  inline-size: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+
+.visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.classroom-shell {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  block-size: 100dvb;
+  inline-size: 100%;
+  overflow: clip;
+  background: var(--bg);
+}
+
+/* 顶部功能栏：纯平无材质 */
+.topbar {
+  display: flex;
+  align-items: safe center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  border-block-end: 1px solid var(--line);
+  background: var(--bg);
+  min-block-size: 42px;
+}
+
+.topbar-left,
+.topbar-right {
+  display: flex;
+  align-items: safe center;
+  gap: 6px;
+  min-inline-size: 0;
+  flex-wrap: wrap;
+}
+
+.brand-title {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: clip;
+  text-overflow: ellipsis;
+  max-inline-size: 20ch;
+}
+
+.pill-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 2px;
+  font-size: 0.74rem;
+  font-weight: 400;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.lesson-select {
+  appearance: none;
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+  padding-inline: 8px;
+  font-size: 0.78rem;
+  block-size: 28px;
+  line-height: 26px;
+  max-inline-size: 165px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.lesson-select option {
+  background: var(--bg-pane);
+  color: var(--text);
+}
+
+.ctrl-btn,
+.tool-btn,
+.seg-btn,
+.node-chip,
+.audio-ref-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-block-size: 28px;
+  padding: 3px 9px;
+  border-radius: 2px;
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--text);
+  font-size: 0.77rem;
+  font-weight: 400;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ctrl-btn:hover:not(:disabled),
+.tool-btn:hover:not(:disabled),
+.seg-btn:hover:not(:disabled),
+.node-chip:hover:not(:disabled),
+.audio-ref-btn:hover:not(:disabled) {
+  border-color: var(--text);
+}
+
+.ctrl-btn:disabled,
+.tool-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.ctrl-btn[aria-pressed="true"],
+.tool-btn[aria-pressed="true"],
+.seg-btn[aria-pressed="true"],
+.node-chip.active {
+  background: var(--active-bg);
+  border-color: var(--active-bg);
+  color: var(--active-fg);
+}
+
+:where(button, select, input):focus-visible {
+  outline: 1px solid var(--text);
+  outline-offset: 1px;
+}
+
+.progress-readout {
+  font-size: 0.78rem;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+  padding-inline: 2px;
+  white-space: nowrap;
+}
+
+/* 主舞台：根据课件竖版/横版自适应分屏比例 */
+.stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  gap: 8px;
+  padding: 8px;
+  min-block-size: 0;
+  min-inline-size: 0;
+}
+
+.stage[data-orientation="portrait"] {
+  grid-template-columns: minmax(320px, 0.78fr) minmax(0, 1.22fr);
+}
+
+.stage[data-orientation="landscape"] {
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+}
+
+.pane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+  min-inline-size: 0;
+  border-radius: 0;
+  overflow: clip;
+  background: var(--bg-pane);
+  border: 1px solid var(--line);
+}
+
+.pane-header {
+  display: flex;
+  align-items: safe center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-block-end: 1px solid var(--line);
+  background: var(--bg);
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+}
+
+.pane-title-row,
+.pane-actions {
+  display: flex;
+  align-items: safe center;
+  gap: 6px;
+  min-inline-size: 0;
+  flex-wrap: wrap;
+}
+
+.pane-heading {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--text-dim);
+}
+
+.segmented-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* 左侧课件视图 */
+.ppt-viewport {
+  position: relative;
+  flex: 1 1 auto;
+  min-block-size: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-pane);
+  overflow: hidden;
+}
+
+.ppt-paged-view {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px;
+}
+
+.ppt-page-frame {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-inline-size: 100%;
+  max-block-size: 100%;
+  min-block-size: 0;
+  overflow: clip;
+  background: #ffffff;
+  border: 1px solid var(--line);
+}
+
+.ppt-paged-view .ppt-page-frame {
+  flex: 0 1 auto;
+}
+
+.ppt-image {
+  display: block;
+  max-inline-size: 100%;
+  max-block-size: 100%;
+  inline-size: 100%;
+  block-size: auto;
+  object-fit: contain;
+}
+
+.ppt-paged-view .ppt-image {
+  max-block-size: calc(100dvb - 280px);
+  inline-size: auto;
+}
+
+.ppt-paged-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.ppt-scroll-list {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow-y: auto;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+
+.ppt-scroll-item {
+  inline-size: min(100%, 660px);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ppt-scroll-item .ppt-page-frame {
+  inline-size: 100%;
+  border: 1px solid var(--line);
+}
+
+.ppt-scroll-item.active .ppt-page-frame {
+  border-color: var(--text);
+}
+
+.ppt-scroll-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.74rem;
+  color: var(--text-dim);
+}
+
+.ppt-scroll-item.active .ppt-scroll-label {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.ppt-highlight-box {
+  position: absolute;
+  border: 2px solid #f6b94c;
+  background: transparent;
+  pointer-events: none;
+}
+
+.ppt-text-sheet {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  margin: 8px;
+  overflow-y: auto;
+  padding: 14px 16px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  color: var(--text);
+  line-height: 1.7;
+  font-size: 0.9rem;
+  white-space: pre-wrap;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+
+/* 右侧互动电子黑板：纯平画布 */
+.board-pane {
+  background: var(--bg-board);
+  border: 1px solid var(--line);
+}
+
+.board-surface-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow: hidden;
+}
+
+.board-viewport {
+  inline-size: 100%;
+  block-size: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+
+.board-world {
+  position: relative;
+  inline-size: 100%;
+  min-block-size: 100%;
+  background: var(--bg-board);
+}
+
+#board-canvas {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+#board-canvas[data-tool="eraser"] {
+  cursor: cell;
+}
+
+.board-sheet-headers {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.board-sheet-header {
+  position: absolute;
+  inset-inline: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 4px;
+  border-block-start: 1px dashed var(--line);
+  font-size: 0.74rem;
+  color: var(--text-dim);
+}
+
+.board-sheet-header.first {
+  border-block-start: 0;
+}
+
+.board-sheet-verify {
+  color: var(--text-dim);
+  font-size: 0.72rem;
+}
+
+.board-formula-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: clip;
+}
+
+.board-formula-item {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  padding: 2px 4px;
+  color: var(--text);
+  font-size: clamp(0.88rem, 1.15vw, 1.02rem);
+  line-height: 1.3;
+  overflow: hidden;
+  clip-path: inset(0 calc((1 - var(--reveal, 1)) * 100%) 0 0);
+}
+
+.board-formula-item .katex-display {
+  margin: 0;
+}
+
+.board-empty {
+  margin: auto;
+  padding: 16px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  line-height: 1.6;
+  max-inline-size: 38ch;
+}
+
+.board-empty-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+/* 学生工具栏：纯平无装饰，仅画笔选色点保留墨水色 */
+.board-toolbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: safe center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 10px;
+  border-block-start: 1px solid var(--line);
+  background: var(--bg);
+  flex-wrap: wrap;
+}
+
+.tool-group {
+  display: flex;
+  align-items: safe center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.color-dot {
+  inline-size: 20px;
+  block-size: 20px;
+  border-radius: 2px;
+  border: 1px solid var(--line-strong);
+  cursor: pointer;
+  padding: 0;
+}
+
+.color-dot[aria-pressed="true"] {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+
+.color-picker {
+  inline-size: 24px;
+  block-size: 24px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+  background: transparent;
+  cursor: pointer;
+}
+
+/* 底部字幕与实时打断栏 */
+.subtitle-bar {
+  padding: 6px 10px 8px;
+  display: flex;
+  justify-content: center;
+  background: var(--bg);
+  border-block-start: 1px solid var(--line);
+}
+
+.subtitle-inner {
+  inline-size: min(100%, 1160px);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  background: var(--bg-pane);
+}
+
+.subtitle-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.subtitle-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.subtitle-text {
+  margin: 0;
+  font-size: 0.98rem;
+  line-height: 1.6;
+  color: var(--text-dim);
+}
+
+.word-token {
+  color: var(--text-muted);
+}
+
+.word-token.spoken {
+  color: var(--text);
+}
+
+.word-token.active {
+  color: #ffffff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.step-dots {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.step-dot {
+  min-inline-size: 20px;
+  min-block-size: 20px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.step-dot::after {
+  content: "";
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 50%;
+  background: var(--line-strong);
+}
+
+.step-dot[aria-current="step"]::after {
+  background: var(--text);
+}
+
+.node-rail {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  padding-block: 2px;
+  scrollbar-width: thin;
+  max-inline-size: 100%;
+}
+
+.node-chip {
+  flex: 0 0 auto;
+  min-block-size: 24px;
+  padding: 2px 8px;
+  font-size: 0.74rem;
+}
+
+.interrupt-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.interrupt-input {
+  flex: 1 1 260px;
+  min-inline-size: 0;
+  block-size: 30px;
+  padding: 0 10px;
+  border-radius: 2px;
+  border: 1px solid var(--line-strong);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.84rem;
+}
+
+.interrupt-input::placeholder {
+  color: var(--text-muted);
+}
+
+.status-banner {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--text-dim);
+}
+
+.status-banner.error {
+  color: var(--text);
+}
+
+@media (max-width: 900px) {
+  .classroom-shell {
+    block-size: auto;
+    min-block-size: 100dvb;
+    overflow: visible;
+  }
+
+  .stage,
+  .stage[data-orientation="portrait"],
+  .stage[data-orientation="landscape"] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(320px, 1fr) minmax(380px, 1fr);
+  }
+
+  .ppt-pane,
+  .board-pane {
+    min-block-size: 340px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

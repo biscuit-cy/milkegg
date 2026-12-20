@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "interactive-ai-tutor"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi", "uvicorn[standard]", "pydantic>=2", "pydantic-settings",
+    "sqlalchemy[asyncio]>=2", "aiosqlite", "python-multipart", "httpx", "openai",
+    "pymupdf", "python-pptx", "Pillow", "sympy", "edge-tts",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "pytest-asyncio", "ruff"]
+ocr = ["opencv-python-headless", "rapidocr-onnxruntime"]
+asr = ["faster-whisper"]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
