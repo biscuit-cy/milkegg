@@ -62,7 +62,9 @@ async def test_real_providers() -> None:
 
 
 @pytest.mark.parametrize("demo_index", [0, 1])
-def test_seed_and_http_playback(tmp_path: Path, demo_index: int) -> None:
+def test_seed_and_http_playback(
+    tmp_path: Path, demo_index: int, c_runner_state: str,
+) -> None:
     """通过 HTTP 检查真实验算结果，并验证第二节点恢复到同一动作。"""
     settings = Settings(
         _env_file=None, database_url=None, storage_dir=tmp_path,
@@ -93,17 +95,27 @@ def test_seed_and_http_playback(tmp_path: Path, demo_index: int) -> None:
         assert {node["source_type"] for node in nodes} == {"teacher_original", "ai_expansion"}
         actions = [action for node in nodes for action in node["actions_json"]]
         tool = "sympy" if demo.subject == "math" else "c_compiler"
+        badge_status = {
+            "ok": "verified", "blocked": "warning", "missing": "tool_unavailable",
+        }[c_runner_state]
+        expected_status = "verified" if demo.subject == "math" else badge_status
+        run_status = {
+            "ok": "verified", "blocked": "runner_error", "missing": "tool_unavailable",
+        }[c_runner_state]
         assert any(
             action["type"] == "verify_badge"
             and action["payload"]["tool"] == tool
-            and action["payload"]["status"] == "verified"
+            and action["payload"]["status"] == expected_status
             for action in actions
         )
         if demo.subject == "programming":
             run = next(action["payload"]["run_output"] for action in actions
                        if action["type"] == "code_action")
-            assert run["compiled"] and run["exit_code"] == 0
-            assert run["stdout"] == "20\n"
+            if c_runner_state == "ok":
+                assert run["compiled"] and run["exit_code"] == 0
+                assert run["stdout"] == "20\n"
+            else:
+                assert not run["compiled"] and run["status"] == run_status
         session = client.post(
             f"{lesson_url}/sessions", json={"mode": "continuous"},
         ).raise_for_status().json()

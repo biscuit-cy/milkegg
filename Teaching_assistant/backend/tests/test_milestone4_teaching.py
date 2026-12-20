@@ -220,3 +220,27 @@ def test_interrupt_displayed_node_after_next(teaching: tuple[TestClient, str, st
     resumed = client.post(f"{session}/resume").json()
     assert resumed["session"]["current_action_index"] == 1
     assert client.post(f"{session}/next").json()["actions"][0]["action_id"] == "node-0-1"
+
+
+def test_switch_mode_after_current_node_removed(teaching: tuple[TestClient, str, str]) -> None:
+    """脚本重建导致当前节点消失时，切换模式仍应解除待作答状态而不是报错。"""
+    client, lesson, _ = teaching
+    session = open_session(client, lesson)
+    assert client.patch(f"{session}/mode", json={"mode": "guided"}).status_code == 200
+    paused = client.post(f"{session}/next").json()
+    assert paused["session"]["state"] == "waiting_student_input"
+
+    async def remove_current_node() -> None:
+        async with client.app.state.session_factory() as db:
+            node = await db.get(LessonScriptNode, "node-0")
+            assert node is not None
+            await db.delete(node)
+            await db.commit()
+
+    assert client.portal is not None
+    client.portal.call(remove_current_node)
+    switched = client.patch(f"{session}/mode", json={"mode": "continuous"})
+    assert switched.status_code == 200, switched.text
+    assert switched.json()["mode"] == "continuous"
+    assert switched.json()["state"] == "playing_mainline"
+    assert client.post(f"{session}/next").json()["session"]["state"] == "completed"

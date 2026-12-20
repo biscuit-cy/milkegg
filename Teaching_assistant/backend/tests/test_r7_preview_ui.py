@@ -149,6 +149,8 @@ def test_preview_js_syntax_with_node() -> None:
             [node_bin, "--check", str(STATIC_DIR / script)],
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=10,
         )
         assert proc.returncode == 0, f"{script} 语法检查失败: {proc.stderr}"
@@ -270,6 +272,8 @@ def test_preview_js_syntax_with_node() -> None:
         [node_bin, "-e", harness, str(STATIC_DIR / "preview_canvas.js")],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         timeout=10,
     )
     assert run.returncode == 0, run.stderr
@@ -535,6 +539,8 @@ def test_preview_app_session_and_voice_regressions() -> None:
         ],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         timeout=10,
     )
     assert run.returncode == 0, run.stderr

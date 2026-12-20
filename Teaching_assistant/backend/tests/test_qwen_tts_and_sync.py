@@ -364,6 +364,8 @@ def test_speech_sync_and_pause_freeze_in_node() -> None:
         ],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         timeout=10,
     )
     assert run.returncode == 0, run.stderr

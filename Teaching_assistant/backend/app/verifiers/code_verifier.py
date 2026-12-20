@@ -13,6 +13,8 @@ from typing import BinaryIO, Literal
 
 from pydantic import BaseModel, Field
 
+from app.core.config import get_settings
+
 
 class CodeRequest(BaseModel):
     """课堂代码及可选预期输出。"""
@@ -121,7 +123,9 @@ def _drain(pipe: BinaryIO, output: bytearray) -> None:
             output.extend(chunk[:max(0, 16000 - len(output))])
 
 
-def _run(command: list[str], directory: Path) -> tuple[int, str, str, bool]:
+def _run(
+    command: list[str], directory: Path, *, timeout_seconds: float, max_output_chars: int,
+) -> tuple[int, str, str, bool]:
     environment = {
         key: value for key, value in os.environ.items()
         if key.upper() in {"PATH", "SYSTEMROOT", "WINDIR"}
@@ -141,7 +145,7 @@ def _run(command: list[str], directory: Path) -> tuple[int, str, str, bool]:
             reader.start()
         timed_out = False
         try:
-            process.wait(timeout=3.0)
+            process.wait(timeout=timeout_seconds)
         except subprocess.TimeoutExpired:
             timed_out = True
             process.kill()
@@ -150,13 +154,16 @@ def _run(command: list[str], directory: Path) -> tuple[int, str, str, bool]:
             reader.join()
         return (
             process.returncode,
-            stdout.decode("utf-8", errors="replace").replace("\r\n", "\n")[:4000],
-            stderr.decode("utf-8", errors="replace").replace("\r\n", "\n")[:4000],
+            stdout.decode("utf-8", errors="replace").replace("\r\n", "\n")[:max_output_chars],
+            stderr.decode("utf-8", errors="replace").replace("\r\n", "\n")[:max_output_chars],
             timed_out,
         )
 
 
-def _execute(data: CodeRequest, directory: Path, gcc: str | None) -> CodeResult:
+def _execute(
+    data: CodeRequest, directory: Path, gcc: str | None,
+    *, timeout_seconds: float, max_output_chars: int,
+) -> CodeResult:
     source = directory / ("lesson.c" if gcc else "lesson.py")
     source.write_text(data.code, encoding="utf-8")
     executable = directory / ("lesson.exe" if os.name == "nt" else "lesson")
@@ -166,6 +173,7 @@ def _execute(data: CodeRequest, directory: Path, gcc: str | None) -> CodeResult:
             [gcc, "-std=c11", "-O0", "-Wall", "-Werror=format",
              "-Werror=implicit-function-declaration",
              str(source), "-o", str(executable)], directory,
+            timeout_seconds=timeout_seconds, max_output_chars=max_output_chars,
         )
         if timeout or exit_code:
             return CodeResult(
@@ -174,7 +182,10 @@ def _execute(data: CodeRequest, directory: Path, gcc: str | None) -> CodeResult:
                 summary="编译超时" if timeout else "编译失败",
             )
         command = [str(executable)]
-    exit_code, stdout, stderr, timeout = _run(command, directory)
+    exit_code, stdout, stderr, timeout = _run(
+        command, directory,
+        timeout_seconds=timeout_seconds, max_output_chars=max_output_chars,
+    )
     status, summary = "verified", "代码运行成功"
     if timeout:
         status, summary = "timeout", "代码运行超时"
@@ -190,13 +201,22 @@ def _execute(data: CodeRequest, directory: Path, gcc: str | None) -> CodeResult:
 
 def verify_code(data: CodeRequest) -> CodeResult:
     """检查课堂代码的语法范围并限时运行。"""
-    gcc = shutil.which("gcc") if data.language == "c" else None
+    settings = get_settings()
+    if not settings.enable_code_sandbox:
+        return CodeResult(status="tool_unavailable", summary="代码沙箱已关闭")
+    gcc = shutil.which(settings.c_compiler_bin) if data.language == "c" else None
     if data.language == "c" and gcc is None:
-        return CodeResult(status="tool_unavailable", summary="本机未找到 gcc")
+        return CodeResult(
+            status="tool_unavailable", summary=f"本机未找到编译器 {settings.c_compiler_bin}",
+        )
     if not _allowed(data):
         return CodeResult(status="rejected", summary="代码超出允许执行的课堂语法范围")
     try:
         with TemporaryDirectory() as directory:
-            return _execute(data, Path(directory).resolve(), gcc)
+            return _execute(
+                data, Path(directory).resolve(), gcc,
+                timeout_seconds=settings.code_sandbox_timeout_seconds,
+                max_output_chars=settings.code_sandbox_max_output_chars,
+            )
     except OSError:
         return CodeResult(status="runner_error", summary="无法启动或清理代码运行器")

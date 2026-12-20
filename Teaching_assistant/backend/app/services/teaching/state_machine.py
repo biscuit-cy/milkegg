@@ -211,9 +211,9 @@ async def change_mode(db: AsyncSession, session: TeachingSession, mode: Mode) ->
     """切换模式并在连续模式下解除待作答状态。"""
     if mode != session.mode:
         node = await current_node(db, session)
+        ordered = node_actions(node) if node is not None else []
+        checkpoints = [isinstance(item.root, CheckpointPauseAction) for item in ordered]
         if node is not None and session.mainline_snapshot_json is None:
-            ordered = node_actions(node)
-            checkpoints = [isinstance(item.root, CheckpointPauseAction) for item in ordered]
             index = session.current_action_index
             if mode == "continuous":
                 index = sum(not pause for pause in checkpoints[:index])

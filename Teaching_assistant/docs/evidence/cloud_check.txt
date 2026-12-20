@@ -1,0 +1,17 @@
+..........                                                               [100%]
+10 passed in 3.32s
+python: 3.12.16 (main, Dec 15 2026, 20:46:48) [MSC v.1944 64 bit (AMD64)]
+workdir: C:\Users\周可钦\AppData\Local\Temp\cloudcheck_4vtq3_r3
+health: {"status": "ok", "pipeline_mode": "layered", "providers": {"llm": "mock", "vlm": "mock", "asr": "mock", "tts": "mock", "ocr": "mock", "omni": "mock"}}
+/preview: 200 (10865 bytes)
+/preview-assets/preview_app.js: 200 (63145 bytes)
+/api/v1/courses: 200 (2 bytes)
+pytest exit: 0
+server log tail: tion startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:18773 (Press CTRL+C to quit)
+INFO:     127.0.0.1:64727 - "GET /api/v1/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52951 - "GET /preview HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52952 - "GET /preview-assets/preview_app.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52953 - "GET /api/v1/courses HTTP/1.1" 200 OK
+

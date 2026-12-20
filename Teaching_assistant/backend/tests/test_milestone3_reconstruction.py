@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from app.providers.mock import MockLLMProvider
 from app.providers.reconstruction_mock import mock_script
+from app.verifiers import code_verifier
 from app.verifiers.code_verifier import CodeRequest, verify_code
 from app.verifiers.math_verifier import MathRequest, verify_math
 
@@ -36,10 +37,17 @@ def test_math(data: dict[str, str], verified: bool) -> None:
         assert result.actual is None
 
 
-def test_c_pointer() -> None:
-    """用本机 gcc 运行指针示例。"""
-    if not shutil.which("gcc"):
+def require_c_runner(state: str, *, execute: bool = True) -> None:
+    """本机无法真实编译并运行 C 示例时跳过，避免把环境限制误判为代码缺陷。"""
+    if state == "missing":
         pytest.skip("本机未安装 gcc")
+    if execute and state == "blocked":
+        pytest.skip("系统应用控制策略拦截刚编译出的可执行文件，无法真实运行 C 示例")
+
+
+def test_c_pointer(c_runner_state: str) -> None:
+    """用本机 gcc 运行指针示例。"""
+    require_c_runner(c_runner_state)
     result = verify_code(CodeRequest(language="c", code=POINTER))
     assert result.compiled and result.exit_code == 0, result
     assert result.stdout == "20\n"
@@ -56,10 +64,9 @@ def test_math_alias(classroom: tuple[TestClient, str], field: str) -> None:
     assert response.json()["verified"]
 
 
-def test_c_pointer_byte_step() -> None:
+def test_c_pointer_byte_step(c_runner_state: str) -> None:
     """用 GCC 执行带显式类型转换的指针字节差示例。"""
-    if not shutil.which("gcc"):
-        pytest.skip("本机未安装 gcc")
+    require_c_runner(c_runner_state)
     result = verify_code(CodeRequest(
         language="c",
         code=(
@@ -78,10 +85,9 @@ def test_c_pointer_byte_step() -> None:
     'int arr__len = 0;', 'printf("%n", &value);',
     'system("example");', 'popen("example", "r");', 'execl("example");',
 ])
-def test_c_rejects_disallowed_statements(statement: str) -> None:
+def test_c_rejects_disallowed_statements(c_runner_state: str, statement: str) -> None:
     """保留标识符、危险调用和格式化写入仍被拦截。"""
-    if not shutil.which("gcc"):
-        pytest.skip("本机未安装 gcc")
+    require_c_runner(c_runner_state, execute=False)
     result = verify_code(CodeRequest(
         language="c",
         code=f"#include <stdlib.h>\nint main(void) {{ int value = 0; {statement} return 0; }}",
@@ -93,10 +99,10 @@ def test_c_rejects_disallowed_statements(statement: str) -> None:
     ("c", "int main(void) { while (1) {} }"),
     ("python", "while True:\n    pass"),
 ])
-def test_timeout(language: str, code: str) -> None:
+def test_timeout(c_runner_state: str, language: str, code: str) -> None:
     """终止两个语言的死循环。"""
-    if language == "c" and not shutil.which("gcc"):
-        pytest.skip("本机未安装 gcc")
+    if language == "c":
+        require_c_runner(c_runner_state)
     start = monotonic()
     result = verify_code(CodeRequest.model_validate({"language": language, "code": code}))
     assert result.status == "timeout", result
@@ -180,3 +186,21 @@ def test_verifier_routes_and_unavailable(
         "operation": "equivalence", "expression": "x+x", "expected": "2*x",
     })
     assert response.json()["verified"]
+
+
+def test_code_sandbox_settings_are_honored(monkeypatch: pytest.MonkeyPatch) -> None:
+    """关闭沙箱返回工具不可用，输出上限与超时配置真正传入运行器。"""
+    settings = code_verifier.get_settings()
+    monkeypatch.setattr(
+        code_verifier, "get_settings",
+        lambda: settings.model_copy(update={"enable_code_sandbox": False}),
+    )
+    disabled = verify_code(CodeRequest(language="python", code="print(1)"))
+    assert disabled.status == "tool_unavailable"
+    monkeypatch.setattr(
+        code_verifier, "get_settings",
+        lambda: settings.model_copy(update={"code_sandbox_max_output_chars": 4}),
+    )
+    trimmed = verify_code(CodeRequest(language="python", code='print("abcdefgh")'))
+    assert trimmed.status == "verified", trimmed
+    assert trimmed.stdout == "abcd"
